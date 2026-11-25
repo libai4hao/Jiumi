@@ -473,22 +473,25 @@ internal class ProbeService(
         val created = runCatching { Shell.run(listOf("pm", "install-create", "-r", "--user", "$user")) }.getOrNull()
             ?: return false to "could not create install session"
         val session = Regex("\\[(\\d+)]").find(created.output)?.groupValues?.get(1)
+        fun abandon(sessionId: String?) {
+            sessionId?.let { runCatching { Shell.run(listOf("pm", "install-abandon", it)) } }
+        }
         if (created.exitCode != 0 || created.truncated || !created.output.contains("Success", ignoreCase = true) || session == null) {
-            session?.let { runCatching { Shell.run(listOf("pm", "install-abandon", it)) } }
+            abandon(session)
             return false to created.output.take(MAX_OUTPUT)
         }
 
-        fun abandon() { runCatching { Shell.run(listOf("pm", "install-abandon", session)) } }
+        fun abandonSession() = abandon(session)
         for (apk in apks) {
             // Re-check size and digest immediately before streaming to reduce the verification/use gap.
             val recordHash = runCatching { BackupIntegrity.sha256(apk) }.getOrNull()
             if (recordHash == null || !apk.isFile || apk.length() <= 0L) {
-                abandon()
+                abandonSession()
                 return false to "backup APK changed during installation"
             }
             val expected = trustedHashes[apk.name]
             if (expected == null || recordHash != expected) {
-                abandon()
+                abandonSession()
                 return false to "backup APK changed during installation"
             }
             val written = runCatching {
@@ -497,7 +500,7 @@ internal class ProbeService(
             }.getOrNull()
             if (written == null || written.exitCode != 0 || written.truncated ||
                 !written.output.contains("Success", ignoreCase = true)) {
-                abandon()
+                abandonSession()
                 return false to (written?.output?.take(MAX_OUTPUT) ?: "write failed")
             }
         }
@@ -505,16 +508,15 @@ internal class ProbeService(
         val committed = runCatching { Shell.run(listOf("pm", "install-commit", session), timeoutMs = 120_000) }.getOrNull()
         val commitReportedSuccess = committed != null && committed.exitCode == 0 && !committed.truncated &&
             committed.output.contains("Success", ignoreCase = true)
-        if (!commitReportedSuccess) abandon()
+        if (!commitReportedSuccess) abandonSession()
         // A lost/ambiguous commit response must be reconciled with PackageManager rather than retried.
         val installed = runCatching { readPackageDump(pkg, user)?.userStates?.get(pkg)?.installed }.getOrNull()
         if (installed == true && commitReportedSuccess) return true to committed!!.output.take(MAX_OUTPUT)
         return false to when {
             installed == true -> "${UNVERIFIED_PREFIX}package is installed, but install result could not be verified: ${committed?.output.orEmpty()}".take(MAX_OUTPUT)
-            installed == null -> "${UNVERIFIED_PREFIX}install commit result unavailable; package state was not confirmed"
-            committed == null -> "${UNVERIFIED_PREFIX}install commit result unavailable; package state was not confirmed"
+            installed == null || committed == null -> "${UNVERIFIED_PREFIX}install commit result unavailable; package state was not confirmed"
             commitReportedSuccess -> "${UNVERIFIED_PREFIX}install commit reported success, but package state was not confirmed"
-            else -> committed?.output.orEmpty().take(MAX_OUTPUT).ifEmpty { "installation was not verified" }
+            else -> committed.output.take(MAX_OUTPUT).ifEmpty { "installation was not verified" }
         }
     }
 
