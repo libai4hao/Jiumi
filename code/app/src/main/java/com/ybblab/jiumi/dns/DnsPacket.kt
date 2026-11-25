@@ -190,7 +190,22 @@ object DnsPacket {
     private data class Question(val name: String, val type: Int, val qclass: Int)
 
     /** Canonical wire name: ASCII letters are case-folded, all other label bytes stay distinct. */
-    private fun readQuestionName(bytes: ByteArray, start: Int): Pair<String, Int>? {
+    private fun readQuestionName(bytes: ByteArray, start: Int): Pair<String, Int>? =
+        readName(bytes, start, canonical = true)
+
+    private fun readName(bytes: ByteArray, start: Int): Pair<String, Int>? =
+        readName(bytes, start, canonical = false, strictPointers = false)
+
+    /**
+     * Reads a name and the offset just past its wire form. In canonical mode labels are hex-encoded
+     * after ASCII case folding; compression pointers must point backwards into name bytes.
+     */
+    private fun readName(
+        bytes: ByteArray,
+        start: Int,
+        canonical: Boolean,
+        strictPointers: Boolean = true,
+    ): Pair<String, Int>? {
         val labels = ArrayList<String>()
         var at = start
         var end = -1
@@ -198,33 +213,36 @@ object DnsPacket {
         var wireLength = 1
         while (true) {
             if (at >= bytes.size) return null
-            val length = bytes[at].toInt() and 0xFF
+            val len = bytes[at].toInt() and 0xFF
             when {
-                length == 0 -> {
+                len == 0 -> {
                     if (end < 0) end = at + 1
                     return labels.joinToString(".") to end
                 }
-                length and 0xC0 == 0xC0 -> {
+                len and 0xC0 == 0xC0 -> {
                     if (at + 1 >= bytes.size || ++jumps > MAX_JUMPS) return null
                     if (end < 0) end = at + 2
-                    val target = ((length and 0x3F) shl 8) or (bytes[at + 1].toInt() and 0xFF)
-                    if (target < DNS_HEADER || target >= at) return null // Compression pointers refer to prior name bytes, never the header.
+                    val target = ((len and 0x3F) shl 8) or (bytes[at + 1].toInt() and 0xFF)
+                    if (strictPointers && (target < DNS_HEADER || target >= at)) return null
                     at = target
                 }
-                length and 0xC0 != 0 -> return null
+                len and 0xC0 != 0 -> return null
                 else -> {
-                    if (at + 1 + length > bytes.size) return null
-                    wireLength += length + 1
+                    if (at + 1 + len > bytes.size) return null
+                    wireLength += len + 1
                     if (wireLength > 255) return null
-                    val key = buildString(length * 2) {
-                        for (index in at + 1 until at + 1 + length) {
-                            val byte = bytes[index].toInt() and 0xFF
-                            val folded = if (byte in 0x41..0x5A) byte + 0x20 else byte
-                            append(folded.toString(16).padStart(2, '0'))
+                    labels += if (canonical) {
+                        buildString(len * 2) {
+                            for (index in at + 1 until at + 1 + len) {
+                                val byte = bytes[index].toInt() and 0xFF
+                                val folded = if (byte in 0x41..0x5A) byte + 0x20 else byte
+                                append(folded.toString(16).padStart(2, '0'))
+                            }
                         }
+                    } else {
+                        String(bytes, at + 1, len, Charsets.US_ASCII)
                     }
-                    labels += key
-                    at += 1 + length
+                    at += 1 + len
                 }
             }
         }
@@ -272,33 +290,6 @@ object DnsPacket {
             at = data + length
         }
         return Message(id, flags and 0x8000 != 0, flags and 0x0200 != 0, flags and 0xF, name, type, addresses)
-    }
-
-    /** A name and the offset just past it where it is written; compression pointers are followed. */
-    private fun readName(bytes: ByteArray, start: Int): Pair<String, Int>? {
-        val labels = ArrayList<String>()
-        var at = start
-        var end = -1
-        var jumps = 0
-        while (true) {
-            if (at >= bytes.size) return null
-            val len = bytes[at].toInt() and 0xFF
-            when {
-                len == 0 -> { if (end < 0) end = at + 1; break }
-                len and 0xC0 == 0xC0 -> {
-                    if (at + 1 >= bytes.size || ++jumps > MAX_JUMPS) return null
-                    if (end < 0) end = at + 2
-                    at = ((len and 0x3F) shl 8) or (bytes[at + 1].toInt() and 0xFF)
-                }
-                len and 0xC0 != 0 -> return null
-                else -> {
-                    if (at + 1 + len > bytes.size) return null
-                    labels += String(bytes, at + 1, len, Charsets.US_ASCII)
-                    at += 1 + len
-                }
-            }
-        }
-        return labels.joinToString(".") to end
     }
 
     fun u16(b: ByteArray, at: Int) = ((b[at].toInt() and 0xFF) shl 8) or (b[at + 1].toInt() and 0xFF)
