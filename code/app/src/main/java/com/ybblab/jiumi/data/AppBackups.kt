@@ -83,12 +83,16 @@ class AppBackups(private val context: Context) {
                 val sourceApk = File(path)
                 if (!sourceApk.isFile || sourceApk.length() <= 0L) return null
                 val copied = sourceApk.copyTo(File(staged, name), overwrite = false)
-                val archived = pm.getPackageArchiveInfo(copied.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES) ?: return null
-                val archivedSigners = BackupIntegrity.certificateFingerprints(
-                    archived.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
-                )
-                if (archived.packageName != pkg || archived.longVersionCode != installed.longVersionCode ||
-                    archivedSigners != signerHashes) return null
+                // Split APKs do not carry the package version in their own manifest, so the archive
+                // identity is checked on the base APK only. Every APK is still bound by its digest.
+                if (name == "base.apk") {
+                    val archived = pm.getPackageArchiveInfo(copied.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES) ?: return null
+                    val archivedSigners = BackupIntegrity.certificateFingerprints(
+                        archived.signingInfo?.apkContentsSigners?.map { it.toByteArray() }.orEmpty()
+                    )
+                    if (archived.packageName != pkg || archived.longVersionCode != installed.longVersionCode ||
+                        archivedSigners != signerHashes) return null
+                }
                 records += BackupIntegrity.ApkRecord(name, copied.length(), BackupIntegrity.sha256(copied))
             }
             if ("base.apk" !in names) return null

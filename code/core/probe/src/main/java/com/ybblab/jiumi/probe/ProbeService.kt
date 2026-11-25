@@ -506,7 +506,7 @@ internal class ProbeService(
         val commitReportedSuccess = committed != null && committed.exitCode == 0 && !committed.truncated &&
             committed.output.contains("Success", ignoreCase = true)
         // A lost/ambiguous commit response must be reconciled with PackageManager rather than retried.
-        val installed = runCatching { readPackageDump("packages", user)?.userStates?.get(pkg)?.installed }.getOrNull()
+        val installed = runCatching { readPackageDump(pkg, user)?.userStates?.get(pkg)?.installed }.getOrNull()
         if (installed == true && commitReportedSuccess) return true to committed!!.output.take(MAX_OUTPUT)
         return false to when {
             installed == true -> "${UNVERIFIED_PREFIX}package is installed, but install result could not be verified: ${committed?.output.orEmpty()}".take(MAX_OUTPUT)

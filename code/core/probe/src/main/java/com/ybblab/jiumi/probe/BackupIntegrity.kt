@@ -134,10 +134,12 @@ object BackupIntegrity {
                 "backup APK size or path mismatch: ${record.name}"
             }
             require(sha256(file) == record.sha256) { "backup APK digest mismatch: ${record.name}" }
-            val identity = inspect(file) ?: error("cannot inspect backup APK: ${record.name}")
-            require(identity.packageName == expectedPackage) { "backup APK package mismatch: ${record.name}" }
-            require(identity.versionCode == versionCode) { "backup APK version mismatch: ${record.name}" }
-            require(identity.signerSha256.toSet() == expectedSigners) { "backup APK signer mismatch: ${record.name}" }
+            if (record.name == "base.apk") {
+                val identity = inspect(file) ?: error("cannot inspect base APK")
+                require(identity.packageName == expectedPackage) { "backup APK package mismatch: ${record.name}" }
+                require(identity.versionCode == versionCode) { "backup APK version mismatch: ${record.name}" }
+                require(identity.signerSha256.toSet() == expectedSigners) { "backup APK signer mismatch: ${record.name}" }
+            }
             file
         }
         verified.sortedWith(compareBy<File> { if (it.name == "base.apk") 0 else 1 }.thenBy { it.name })

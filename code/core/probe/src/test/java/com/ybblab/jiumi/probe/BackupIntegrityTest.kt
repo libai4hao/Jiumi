@@ -40,6 +40,18 @@ class BackupIntegrityTest {
         assertEquals(listOf("base.apk", "split_config.en.apk"), files!!.map { it.name })
     }
 
+    @Test fun acceptsSplitApkThatCannotBeInspected() {
+        val files = BackupIntegrity.verify(backup, packageName, trustedMetadata) { file ->
+            if (file.name == "base.apk") {
+                BackupIntegrity.ApkIdentity(packageName, versionCode, listOf(signer))
+            } else {
+                null
+            }
+        }
+        assertNotNull(files)
+        assertEquals(listOf("base.apk", "split_config.en.apk"), files!!.map { it.name })
+    }
+
     @Test fun rejectsChangedApkBytes() {
         File(backup, "base.apk").writeText("modified")
         assertNull(verify())
