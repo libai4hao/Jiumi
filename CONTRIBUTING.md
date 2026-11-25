@@ -32,7 +32,7 @@ cd code
 
 ```sh
 cd code
-./gradlew :app:lintDebug :app:assembleDebug
+./gradlew :core:probe:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
 涉及监测行为的改动请在真机上验证，并在 PR 里写明机型、系统版本和连接方式；构建通过不等于功能可用。
