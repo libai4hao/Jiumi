@@ -151,9 +151,8 @@ class AppBackups(private val context: Context) {
         val previousReadable = read(previous) != null
         when {
             currentReadable && matchesIdentity(dir, pkg) -> previous.deleteRecursively()
-            previousReadable && matchesIdentity(previous, pkg) && (!dir.exists() || dir.deleteRecursively()) -> move(previous, dir)
-            currentReadable -> previous.deleteRecursively()
             previousReadable && (!dir.exists() || dir.deleteRecursively()) -> move(previous, dir)
+            currentReadable -> previous.deleteRecursively()
             else -> previous.deleteRecursively()
         }
     }

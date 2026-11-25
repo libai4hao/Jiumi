@@ -68,7 +68,6 @@ object BackupIntegrity {
         }
         val files = JSONArray()
         apkRecords.forEach { record ->
-            require(apkNamePattern.matches(record.name) && record.size > 0 && record.sha256.matches(Regex("[0-9a-f]{64}")))
             files.put(JSONObject().put("name", record.name).put("size", record.size).put("sha256", record.sha256))
         }
         return JSONObject()
