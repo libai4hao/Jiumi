@@ -15,12 +15,14 @@ import java.security.MessageDigest
  */
 object BackupIntegrity {
     const val SCHEMA = 2
-    private const val MAX_META_BYTES = 64 * 1024L
-    private const val MAX_APK_FILES = 32
+    const val MAX_META_BYTES = 64 * 1024L
+    const val MAX_APK_FILES = 32
     private const val MAX_APK_BYTES = 1024L * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024
     private val packageNamePattern = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+")
     private val apkNamePattern = Regex("[A-Za-z0-9._-]+\\.apk")
+
+    fun isApkName(name: String): Boolean = apkNamePattern.matches(name)
 
     data class ApkIdentity(val packageName: String, val versionCode: Long, val signerSha256: List<String>)
     data class ApkRecord(val name: String, val size: Long, val sha256: String)

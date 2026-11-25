@@ -79,7 +79,7 @@ class AppBackups(private val context: Context) {
             val names = HashSet<String>()
             sources.forEachIndexed { index, path ->
                 val name = if (index == 0) "base.apk" else File(path).name
-                if (!name.matches(Regex("[A-Za-z0-9._-]+\\.apk")) || !names.add(name)) return null
+                if (!BackupIntegrity.isApkName(name) || !names.add(name)) return null
                 val sourceApk = File(path)
                 if (!sourceApk.isFile || sourceApk.length() <= 0L) return null
                 val copied = sourceApk.copyTo(File(staged, name), overwrite = false)
@@ -131,7 +131,7 @@ class AppBackups(private val context: Context) {
         if (!Management.isPackageName(pkg)) return null
         val file = File(identities, "$pkg.json")
         return runCatching {
-            file.takeIf { it.isFile && it.length() in 1..(64 * 1024L) }?.readText(Charsets.UTF_8)
+            file.takeIf { it.isFile && it.length() in 1..BackupIntegrity.MAX_META_BYTES }?.readText(Charsets.UTF_8)
         }.getOrNull()
     }
 
@@ -161,7 +161,7 @@ class AppBackups(private val context: Context) {
     private fun matchesIdentity(dir: File, pkg: String): Boolean = runCatching {
         val external = File(dir, META)
         val trusted = File(identities, "$pkg.json")
-        external.isFile && trusted.isFile && external.length() in 1..(64 * 1024L) &&
+        external.isFile && trusted.isFile && external.length() in 1..BackupIntegrity.MAX_META_BYTES &&
             external.length() == trusted.length() &&
             external.readText(Charsets.UTF_8) == trusted.readText(Charsets.UTF_8)
     }.getOrDefault(false)
@@ -176,10 +176,10 @@ class AppBackups(private val context: Context) {
 
     private fun read(dir: File): Backup? {
         val metadata = File(dir, META)
-        if (!metadata.isFile || metadata.length() !in 1..(64 * 1024L)) return null
+        if (!metadata.isFile || metadata.length() !in 1..BackupIntegrity.MAX_META_BYTES) return null
         val meta = runCatching { JSONObject(metadata.readText(Charsets.UTF_8)) }.getOrNull() ?: return null
         val apks = dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty()
-        if (apks.size !in 1..32 || apks.none { it.name == "base.apk" } || apks.any { !it.isFile || it.length() == 0L }) return null
+        if (apks.size !in 1..BackupIntegrity.MAX_APK_FILES || apks.none { it.name == "base.apk" } || apks.any { !it.isFile || it.length() == 0L }) return null
         return Backup(dir.name, meta.optString("label", dir.name), meta.optInt("uid", -1), meta.optLong("t"), apks.sumOf { it.length() }, dir)
     }
 
