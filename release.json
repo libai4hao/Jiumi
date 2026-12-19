@@ -1,0 +1,24 @@
+{
+  "version_name": "0.16.2",
+  "version_code": 41,
+  "package": "com.libai4hao.mingji",
+  "min_sdk": 30,
+  "tag": "v0.16.2",
+  "commit": "85e6a074fd9502752074509e7da216ebf0ea18fa",
+  "prerelease": false,
+  "apk": "mingji-0.16.2.apk",
+  "size_bytes": 6015033,
+  "sha256": "cfbeea3066c1f0c9a29e5f9f5b117b52bdcfb94745d536140c4f1daadb3c1805",
+  "signing_certificate_sha256": "45e78766a5c9364392e4d67396fe50e850b2cf25f9d99b545f2b1cb7e02d25a8",
+  "release_notes": {
+    "en": "- Update downloads now try the jsDelivr-hosted `mingji.apk` mirror first and fall back to the GitHub Release asset; a connection that drops keeps the bytes already received so the next attempt resumes with an HTTP `Range` request, and the file still has to match the manifest's size, SHA-256, package name, version code and signing key before reaching the installer. The installer intent also carries the read grant in `ClipData` for OEM installers that hand the file to a second stage.\n\n- The retired Lanzou page is removed from the READMEs and download pages, replaced by the jsDelivr mirror page; release CI refreshes the stable `release-assets` mirror branch and purges its jsDelivr cache on every release.",
+    "zh": "- 应用内更新优先从 jsDelivr 镜像下载安装包，失败时回退 GitHub Releases；下载中断会按 HTTP Range 断点续传，安装前仍校验大小、SHA-256、包名、版本与签名。\n- 移除已不可用的蓝奏云下载页，README、关于页与更新弹窗改由 jsDelivr 镜像承接手动下载。\n- 修复部分系统安装器在点击“继续安装”后因读取授权丢失导致安装失败的问题：安装 Intent 通过 ClipData 一并授予读权限。\n- 更新包读取超时放宽到 45 秒，并补充 Content-Range 续传解析单测。"
+  },
+  "download_pages": [
+    {
+      "id": "jsdelivr",
+      "name": "jsDelivr 镜像",
+      "url": "https://cdn.jsdelivr.net/gh/libai4hao/Mingji@release-assets/mingji.apk"
+    }
+  ]
+}
